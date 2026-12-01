@@ -1,0 +1,33 @@
+# Nunca subir datos de una exportación: BLE key, historial y datos de salud
+s400_*/
+bascula.json
+historial*.json
+historial*.csv
+openscale_*.csv
+openscale_LEEME.txt
+diagnostico.txt
+LEEME.txt
+datos/
+
+# Compilados y paquetes (el .exe se publica solo en Releases, compilado por GitHub Actions)
+*.exe
+*.zip
+dist/
+
+# Imagen temporal del QR (se borra sola, salvo si se cierra el programa a la fuerza)
+qr_xiaomi.png
+
+# Pruebas locales (comparación con openScale y paridad con token_extractor)
+vectores.json
+harness.jar
+inputs.csv
+expected.csv
+hydration*.csv
+S400BodyComposition.kt
+token_extractor.py
+
+.DS_Store
+Thumbs.db
+.env
+*.test
+*.out

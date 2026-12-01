@@ -1,0 +1,60 @@
+﻿s400export 1.1.1 - herramientas para la báscula Xiaomi S400
+
+QUÉ HACE
+  1. Copia de seguridad: descarga de tu cuenta de Xiaomi la BLE key de la báscula y
+     todo el historial de pesadas de todos los usuarios. Solo lee: no cambia nada en
+     tu cuenta ni en la báscula, y el programa nunca ve tu contraseña.
+  2. Importación en openScale: convierte una copia ya hecha en un archivo que openScale
+     importa, con la composición corporal calculada igual que la calcula openScale.
+     No se conecta a ningún sitio.
+
+1. COPIA DE SEGURIDAD
+  1. Extrae este .zip (clic derecho > "Extraer todo...") y abre la carpeta s400export
+     que aparece. No ejecutes el programa desde dentro del .zip. Si el navegador avisó
+     de que el archivo no se descarga habitualmente, elige "Conservar".
+  2. Haz doble clic en s400export.exe. Si Windows muestra "Windows protegió su PC",
+     pulsa "Más información" y luego "Ejecutar de todas formas".
+  3. Se abrirá una imagen con un código QR. Escanéala con la cámara del móvil
+     (o con Google Lens). Se abre la web de Xiaomi: comprueba que la dirección
+     empieza por account.xiaomi.com, inicia sesión si te lo pide y confirma.
+     Sin móvil: abre en el navegador del PC el enlace que aparece en la ventana.
+     El código caduca en unos 5 minutos; si caduca, vuelve a ejecutar el programa.
+  4. Espera a que aparezca "Terminado" y pulsa Enter para cerrar.
+
+  Resultado: una carpeta nueva s400_AAAA-MM-DD_HHMM con bascula.json (BLE key),
+  historial_completo.json, historial.csv (para Excel), LEEME.txt y diagnostico.txt.
+
+  USAR LA BÁSCULA CON OPENSCALE: abre bascula.json con el Bloc de notas, copia el
+  valor de "ble_key" (sin las comillas) y pégalo en openScale cuando, al añadir la
+  báscula, te pida la clave.
+
+  Para crear la copia en otra carpeta, en PowerShell (en la carpeta del programa):
+    .\s400export.exe -salida "C:\ruta\de\destino"
+
+2. IMPORTAR EL HISTORIAL EN OPENSCALE
+  1. Haz antes al menos una pesada con openScale (así existen todos sus tipos de
+     medición) y anota los datos de tu perfil de openScale: fecha de nacimiento,
+     sexo (M = mujer, H = hombre) y altura.
+  2. Arrastra la carpeta s400_AAAA-MM-DD_HHMM y suéltala encima de s400export.exe.
+     Para cada usuario pide esos tres datos: escríbelos exactamente como en openScale
+     (Intro sin fecha para omitir un usuario). Al terminar, pulsa Enter para cerrar.
+     También desde PowerShell: abre la carpeta s400export en el Explorador, escribe
+     powershell en la barra de direcciones, pulsa Intro y escribe
+       .\s400export.exe -openscale ".\s400_AAAA-MM-DD_HHMM"
+     (escribe .\s400_ y pulsa Tab para que se complete el nombre de la carpeta).
+  3. En esa carpeta aparece openscale_<usuario>.csv. Cópialo al móvil por cable USB.
+  4. En openScale: Ajustes > Gestión de datos > Importar mediciones (CSV), elige tu
+     usuario y el archivo. Las pesadas que ya existan no se duplican.
+  5. Borra el CSV del móvil cuando termines (contiene datos de salud).
+  Detalles en openscale_LEEME.txt, que se crea junto al CSV.
+
+SI ALGO FALLA
+  Copia el texto de la ventana y, en la copia de seguridad, el contenido de
+  diagnostico.txt: no contiene contraseñas, claves ni datos personales.
+
+PRIVACIDAD
+  bascula.json contiene la BLE key: trátalo como una contraseña.
+  Los historiales y los CSV contienen datos de salud: guárdalos en un sitio privado.
+
+Licencia GPL-3.0 o posterior. Código fuente: https://github.com/alialabdev/bascula-s400-openscale
+Basado en openScale (GPL-3.0-or-later), Xiaomi-cloud-tokens-extractor (MIT) y SmartScaleConnect (MIT).

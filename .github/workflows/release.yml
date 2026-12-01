@@ -1,0 +1,83 @@
+# Pruebas en cada push. En main, si la versión de main.go no está publicada todavía,
+# compila s400export.exe y publica vX.Y.Z en Releases con su SHA-256.
+# La compilación es reproducible (go.mod fija la versión exacta de Go): quien compile
+# el mismo código con el mismo comando obtiene el mismo SHA-256.
+name: Pruebas y versión
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  # En main no se cancela: podría cortar la publicación a medias.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # Versión exacta de Go: con "auto" se usaría la del runner si es más nueva y el .exe
+  # dejaría de ser idéntico al compilado en local.
+  GOTOOLCHAIN: go1.24.7
+  CGO_ENABLED: "0"
+  # Nivel amd64 básico, sin FMA: necesario para el cálculo bit a bit de openScale.
+  GOAMD64: v1
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Formato, vet y pruebas
+        run: |
+          go version | grep -q ' go1.24.7 ' || { go version; echo "::error::Versión de Go inesperada"; exit 1; }
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::Archivos sin gofmt"; exit 1; }
+          go vet ./...
+          go test ./...
+
+  publicar:
+    needs: pruebas
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compilar y publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          VERSION=$(sed -n 's/^\s*version\s*=\s*"\([^"]*\)".*/\1/p' main.go | head -1)
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versión no válida en main.go: '$VERSION'"; exit 1; }
+          go version | grep -q ' go1.24.7 ' || { go version; echo "::error::Versión de Go inesperada"; exit 1; }
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "v$VERSION ya está publicada: nada que hacer."
+            exit 0
+          fi
+          mkdir -p dist/s400export
+          GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags "-s -w" -o dist/s400export/s400export.exe .
+          cp docs/INSTRUCCIONES.txt LICENSE THIRD_PARTY_NOTICES.md dist/s400export/
+          (cd dist/s400export && sha256sum s400export.exe > SHA256_s400export.exe.txt)
+          # Zip determinista: fechas, permisos y orden fijos, sin entradas de carpeta.
+          (cd dist && export TZ=UTC && chmod 644 s400export/* && find s400export -exec touch -h -d '2000-01-01 00:00:00' {} + \
+            && find s400export -type f | LC_ALL=C sort | zip -X -D -q "s400export-$VERSION-windows.zip" -@)
+          (cd dist && sha256sum "s400export-$VERSION-windows.zip" s400export/s400export.exe > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "s400export $VERSION" --notes-file - \
+            "dist/s400export-$VERSION-windows.zip" dist/SHA256SUMS.txt <<NOTAS
+          Descarga **s400export-$VERSION-windows.zip**, extráelo y sigue \`INSTRUCCIONES.txt\`.
+          Compilado en GitHub Actions a partir del commit $GITHUB_SHA ($(go version | cut -d' ' -f3)).
+
+          SHA-256:
+          \`\`\`
+          $(cat dist/SHA256SUMS.txt)
+          \`\`\`
+          NOTAS
